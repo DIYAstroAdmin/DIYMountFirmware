@@ -318,7 +318,7 @@ static bool handlePut(const String &m) {
     if (boolArg("Tracking", b)) sendMountResult(mount.setTracking(b));
   } else if (m == "trackingrate") {
     if (!numArg("TrackingRate", v)) return true;
-    if (v < TRACK_SIDEREAL || v > TRACK_SOLAR) sendError(E_INVALID_VALUE, "Unsupported tracking rate");
+    if (v < (int)TRACK_SIDEREAL || v > (int)TRACK_SOLAR) sendError(E_INVALID_VALUE, "Unsupported tracking rate");
     else { mount.setTrackRate((int)v); sendOk(); }
   } else if (m == "targetrightascension") {
     if (!numArg("TargetRightAscension", v)) return true;
