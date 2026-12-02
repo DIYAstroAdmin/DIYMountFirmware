@@ -14,6 +14,8 @@ struct AxisSettings {
   uint16_t currentMa;    // RMS run current                (applied immediately)
   int8_t homeDir;        // +1 / -1: home search direction (applied at the next home search)
   double homeAngle;      // axis angle when the switch triggers, deg (next home search)
+  uint16_t homeOnMv;     // home sensor level that turns the switch on, mV  (applied immediately)
+  uint16_t homeOffMv;    // home sensor level that turns it off again, mV   (applied immediately)
 };
 
 struct Settings {

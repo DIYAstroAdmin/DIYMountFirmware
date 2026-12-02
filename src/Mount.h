@@ -55,6 +55,7 @@ struct MountStatus {
   bool homed;       // home switches have been found since power-up
   bool driverOk[2];
   bool homeSwitch[2];
+  uint16_t homeMv[2];   // latest home sensor readings, mV
   const char *message;
 };
 
@@ -99,7 +100,7 @@ class Mount {
   // the next restart; restartNeeded() says whether the saved values differ from the running ones.
   double maxRate(int axis);     // deg/s
   bool restartNeeded();
-  void applyCurrents();         // apply the motor currents from 'settings' now
+  void applyLiveSettings();     // apply the motor currents and home sensor levels from 'settings' now
 
   static const char *errorText(MountError e);
 
@@ -117,6 +118,9 @@ class Mount {
     double startAngle;
     bool sw;            // debounced switch state
     uint8_t count;
+    uint16_t mv;        // latest sensor reading
+    uint16_t onMv;      // levels from settings, see Config.h
+    uint16_t offMv;
   };
 
   static void taskEntry(void *arg);
@@ -125,6 +129,7 @@ class Mount {
   void tickSlew();
   void tickHoming();
   void readSwitches();
+  bool switchLevel(const HomeAxis &h);   // switch state the reading alone calls for
   void updateLed();
 
   void axesToHaDec(double a1, double a2, double &ha, double &dec, int &side);

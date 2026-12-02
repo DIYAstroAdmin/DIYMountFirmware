@@ -19,8 +19,10 @@ SettingsLock::~SettingsLock() {
 }
 
 static const AxisSettings AXIS_DEFAULTS[2] = {
-    {RA_MICROSTEPS, RA_GEAR_RATIO, RA_INVERT_DIR, RA_RUN_CURRENT_MA, RA_HOME_SEARCH_DIR, RA_HOME_SWITCH_ANGLE},
-    {DEC_MICROSTEPS, DEC_GEAR_RATIO, DEC_INVERT_DIR, DEC_RUN_CURRENT_MA, DEC_HOME_SEARCH_DIR, DEC_HOME_SWITCH_ANGLE},
+    {RA_MICROSTEPS, RA_GEAR_RATIO, RA_INVERT_DIR, RA_RUN_CURRENT_MA, RA_HOME_SEARCH_DIR, RA_HOME_SWITCH_ANGLE,
+     RA_HOME_ON_MV, RA_HOME_OFF_MV},
+    {DEC_MICROSTEPS, DEC_GEAR_RATIO, DEC_INVERT_DIR, DEC_RUN_CURRENT_MA, DEC_HOME_SEARCH_DIR, DEC_HOME_SWITCH_ANGLE,
+     DEC_HOME_ON_MV, DEC_HOME_OFF_MV},
 };
 static const char *AXIS_PREFIX[2] = {"ra", "dec"};
 
@@ -30,6 +32,21 @@ double Settings::stepsPerDeg(int axisIndex, const AxisSettings &a) {
 }
 
 static bool validMicrosteps(uint16_t m) { return m >= 1 && m <= 256 && (m & (m - 1)) == 0; }
+
+// Keeps the home sensor levels in range, with the off level at least HOME_MIN_GAP_MV
+// beyond the on level (above it for an active-low sensor, below it for active high).
+static void sanitizeHomeLevels(uint16_t &onMv, uint16_t &offMv) {
+  int on = onMv, off = offMv;
+#if HOME_SWITCH_ACTIVE_LOW
+  on = constrain(on, 0, HOME_MAX_MV - HOME_MIN_GAP_MV);
+  off = constrain(off, on + HOME_MIN_GAP_MV, HOME_MAX_MV);
+#else
+  on = constrain(on, HOME_MIN_GAP_MV, HOME_MAX_MV);
+  off = constrain(off, 0, on - HOME_MIN_GAP_MV);
+#endif
+  onMv = (uint16_t)on;
+  offMv = (uint16_t)off;
+}
 
 void Settings::sanitize() {
   latitude = constrain(latitude, -90.0, 90.0);
@@ -50,6 +67,7 @@ void Settings::sanitize() {
     a.currentMa = constrain(a.currentMa, (uint16_t)MIN_RUN_CURRENT_MA, (uint16_t)MAX_RUN_CURRENT_MA);
     if (a.homeDir != 1 && a.homeDir != -1) a.homeDir = AXIS_DEFAULTS[i].homeDir;
     if (!(a.homeAngle >= -180.0 && a.homeAngle <= 180.0)) a.homeAngle = AXIS_DEFAULTS[i].homeAngle;
+    sanitizeHomeLevels(a.homeOnMv, a.homeOffMv);
   }
 }
 
@@ -88,6 +106,8 @@ void Settings::load() {
     a.currentMa = p.getUShort(key(i, "cur").c_str(), d.currentMa);
     a.homeDir = p.getChar(key(i, "hdir").c_str(), d.homeDir);
     a.homeAngle = p.getDouble(key(i, "hang").c_str(), d.homeAngle);
+    a.homeOnMv = p.getUShort(key(i, "hon").c_str(), d.homeOnMv);
+    a.homeOffMv = p.getUShort(key(i, "hoff").c_str(), d.homeOffMv);
   }
   p.end();
   sanitize();
@@ -124,6 +144,8 @@ void Settings::save() {
     p.putUShort(key(i, "cur").c_str(), a.currentMa);
     p.putChar(key(i, "hdir").c_str(), a.homeDir);
     p.putDouble(key(i, "hang").c_str(), a.homeAngle);
+    p.putUShort(key(i, "hon").c_str(), a.homeOnMv);
+    p.putUShort(key(i, "hoff").c_str(), a.homeOffMv);
   }
   p.end();
 }

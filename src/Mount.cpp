@@ -40,8 +40,8 @@ void Mount::begin() {
 
   pinMode(PIN_MOTOR_ENABLE, OUTPUT);
   digitalWrite(PIN_MOTOR_ENABLE, HIGH);   // disabled while configuring
-  pinMode(PIN_RA_HOME, INPUT);
-  pinMode(PIN_DEC_HOME, INPUT);
+  // The home sensor pins are read with analogReadMilliVolts(), which sets them up as ADC
+  // inputs. The core's default 11 dB attenuation covers about 0..3.1 V.
 
   Serial1.begin(TMC_BAUD, SERIAL_8N1, PIN_TMC_RX, PIN_TMC_TX);
   _engine.init(1);   // step generator task on core 1, away from WiFi
@@ -90,8 +90,16 @@ void Mount::begin() {
     LOGI("Starting parked");
   }
 
-  _home[0] = {_ra, PIN_RA_HOME, 1, 0, RA_HOME_MAX_TRAVEL, HP_DONE, 0, false, 0};
-  _home[1] = {_dec, PIN_DEC_HOME, 1, 0, DEC_HOME_MAX_TRAVEL, HP_DONE, 0, false, 0};
+  _home[0] = {_ra, PIN_RA_HOME, 1, 0, RA_HOME_MAX_TRAVEL, HP_DONE, 0, false, 0, 0, 0, 0};
+  _home[1] = {_dec, PIN_DEC_HOME, 1, 0, DEC_HOME_MAX_TRAVEL, HP_DONE, 0, false, 0, 0, 0, 0};
+  applyLiveSettings();
+  // Start from what the sensors read now, rather than waiting for the debounce to catch up.
+  for (int i = 0; i < 2; i++) {
+    _home[i].mv = (uint16_t)analogReadMilliVolts(_home[i].pin);
+    _home[i].sw = switchLevel(_home[i]);
+  }
+  LOGI("Home sensors: RA %u mV (%s), Dec %u mV (%s)", _home[0].mv, _home[0].sw ? "on" : "off", _home[1].mv,
+       _home[1].sw ? "on" : "off");
 
   digitalWrite(PIN_MOTOR_ENABLE, LOW);    // motors on, holding position
 
@@ -236,6 +244,8 @@ void Mount::getStatus(MountStatus &st) {
   st.driverOk[1] = _dec->driverOk();
   st.homeSwitch[0] = _home[0].sw;
   st.homeSwitch[1] = _home[1].sw;
+  st.homeMv[0] = _home[0].mv;
+  st.homeMv[1] = _home[1].mv;
   st.message = _message;
 }
 
@@ -525,10 +535,15 @@ bool Mount::restartNeeded() {
   return false;
 }
 
-void Mount::applyCurrents() {
+void Mount::applyLiveSettings() {
+  SettingsLock slock;   // settings before mount, the same order as the mount task
   MountLock lock(*this);
   _ra->setCurrent(settings.axis[0].currentMa);
   _dec->setCurrent(settings.axis[1].currentMa);
+  for (int i = 0; i < 2; i++) {
+    _home[i].onMv = settings.axis[i].homeOnMv;
+    _home[i].offMv = settings.axis[i].homeOffMv;
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -601,9 +616,23 @@ MountError Mount::setParkHere() {
 // ---------------------------------------------------------------------------
 // Motion task
 // ---------------------------------------------------------------------------
+// On at or past the on level, off at or past the off level; between the two the switch
+// keeps its current state.
+bool Mount::switchLevel(const HomeAxis &h) {
+#if HOME_SWITCH_ACTIVE_LOW
+  if (h.mv <= h.onMv) return true;
+  if (h.mv >= h.offMv) return false;
+#else
+  if (h.mv >= h.onMv) return true;
+  if (h.mv <= h.offMv) return false;
+#endif
+  return h.sw;
+}
+
 void Mount::readSwitches() {
   for (int i = 0; i < 2; i++) {
-    bool raw = digitalRead(_home[i].pin) == (HOME_SWITCH_ACTIVE_LOW ? LOW : HIGH);
+    _home[i].mv = (uint16_t)analogReadMilliVolts(_home[i].pin);
+    bool raw = switchLevel(_home[i]);
     if (raw == _home[i].sw) {
       _home[i].count = 0;
     } else if (++_home[i].count >= 3) {

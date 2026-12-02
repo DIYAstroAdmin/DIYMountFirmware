@@ -16,10 +16,17 @@ running on a FYSETC E4 board (ESP32 with four TMC2209 drivers).
 |-----------------|--------------|------|
 | RA motor        | X            | step 27, dir 26 |
 | Dec motor       | Y            | step 33, dir 32 |
-| RA home switch  | X-MIN        | 34 |
-| Dec home switch | Y-MIN        | 35 |
+| RA home sensor  | X-MIN        | 34 |
+| Dec home sensor | Y-MIN        | 35 |
 
 The Z and E0 drivers are not used.
+
+The home switches are analog QRE1113 reflective sensor modules, read with the ESP32's ADC.
+Remove the module's own output pull-up resistor: the E4 already pulls these inputs up to
+3.3V, and the module's pull-up to 5V would take the pin above the ESP32's 3.3V limit.
+The status panel shows each sensor's reading in mV. Note the readings over and away from
+the home target, then set the on and off levels (**Axes** panel) between the two, with
+a gap between them.
 
 ## Configuration
 
@@ -34,6 +41,7 @@ Set on the web page (**Axes** panel), per axis:
 | Microsteps, gear ratio, reverse direction | At the next restart |
 | Motor current | Immediately |
 | Home search direction, home switch angle | At the next *Find home* |
+| Home sensor on and off levels | Immediately |
 
 The gear ratio is the total reduction: motor revolutions per revolution of the axis.
 Restarting resets the mount position to home unless the mount is parked, in which case it

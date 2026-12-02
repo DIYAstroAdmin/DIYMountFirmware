@@ -85,7 +85,8 @@ static const char WEB_PAGE[] PROGMEM = R"HTML(<!DOCTYPE html>
       <span>Pier side</span><span id="pier">--</span>
       <span>Axes</span><span id="axes">--</span>
       <span>Drivers</span><span id="drv">--</span>
-      <span>Home switches</span><span id="sw">--</span>
+      <span>RA home switch</span><span id="swRa">--</span>
+      <span>Dec home switch</span><span id="swDec">--</span>
     </div>
     <div class="msg"></div>
   </section>
@@ -189,6 +190,8 @@ static const char WEB_PAGE[] PROGMEM = R"HTML(<!DOCTYPE html>
           <td><select id="ra_homeDir"><option value="1">Positive</option><option value="-1">Negative</option></select></td>
           <td><select id="dec_homeDir"><option value="1">Positive</option><option value="-1">Negative</option></select></td></tr>
         <tr><th>Switch angle (deg)</th><td><input id="ra_homeAngle" type="number" step="any"></td><td><input id="dec_homeAngle" type="number" step="any"></td></tr>
+        <tr><th>Sensor on level (mV)</th><td><input id="ra_homeOnMv" type="number" step="1" min="0"></td><td><input id="dec_homeOnMv" type="number" step="1" min="0"></td></tr>
+        <tr><th>Sensor off level (mV)</th><td><input id="ra_homeOffMv" type="number" step="1" min="0"></td><td><input id="dec_homeOffMv" type="number" step="1" min="0"></td></tr>
       </tbody>
     </table>
     <div id="axesnote" class="note">* Applied when the controller restarts. Current and homing apply immediately.</div>
@@ -268,7 +271,8 @@ async function refresh() {
     $('pier').textContent = s.pier;
     $('axes').textContent = s.axis1.toFixed(2) + '°, ' + s.axis2.toFixed(2) + '°' + (s.homed ? ' (homed)' : '');
     $('drv').textContent = 'RA ' + (s.drvRa ? 'ok' : 'NOT RESPONDING') + ', Dec ' + (s.drvDec ? 'ok' : 'NOT RESPONDING');
-    $('sw').textContent = 'RA ' + (s.swRa ? 'active' : 'open') + ', Dec ' + (s.swDec ? 'active' : 'open');
+    $('swRa').textContent = (s.swRa ? 'active' : 'open') + ' (' + s.mvRa + ' mV)';
+    $('swDec').textContent = (s.swDec ? 'active' : 'open') + ' (' + s.mvDec + ' mV)';
     $('track').classList.toggle('on', s.tracking);
     $('park').textContent = s.atPark ? 'Unpark' : 'Park';
     if (document.activeElement !== $('trackrate')) $('trackrate').value = s.trackRate;
@@ -310,7 +314,7 @@ async function refreshLog() {
 }
 
 const AXES = ['ra', 'dec'];
-const AXIS_FIELDS = ['microsteps', 'gearRatio', 'current', 'homeDir', 'homeAngle'];
+const AXIS_FIELDS = ['microsteps', 'gearRatio', 'current', 'homeDir', 'homeAngle', 'homeOnMv', 'homeOffMv'];
 for (const a of AXES) {
   for (let m = 1; m <= 256; m *= 2) $(a + '_microsteps').add(new Option(m, m));
 }
@@ -331,6 +335,8 @@ async function loadConfig() {
       $(a + '_current').max = c.currentRange[1];
       $(a + '_gearRatio').min = c.gearRange[0];
       $(a + '_gearRatio').max = c.gearRange[1];
+      $(a + '_homeOnMv').max = c.homeMaxMv;
+      $(a + '_homeOffMv').max = c.homeMaxMv;
     });
     const note = $('axesnote');
     note.classList.toggle('pending', c.restartNeeded);

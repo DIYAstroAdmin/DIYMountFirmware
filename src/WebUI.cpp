@@ -61,6 +61,8 @@ static void handleStatus() {
   j += ",\"drvDec\":" + String(boolText(st.driverOk[1]));
   j += ",\"swRa\":" + String(boolText(st.homeSwitch[0]));
   j += ",\"swDec\":" + String(boolText(st.homeSwitch[1]));
+  j += ",\"mvRa\":" + String(st.homeMv[0]);
+  j += ",\"mvDec\":" + String(st.homeMv[1]);
   j += ",\"message\":\"" + String(st.message) + "\"";
   j += "}";
   sendJson(j);
@@ -222,10 +224,13 @@ static void handleConfigGet() {
     j += ",\"current\":" + String(a.currentMa);
     j += ",\"homeDir\":" + String(a.homeDir);
     j += ",\"homeAngle\":" + String(a.homeAngle, 3);
+    j += ",\"homeOnMv\":" + String(a.homeOnMv);
+    j += ",\"homeOffMv\":" + String(a.homeOffMv);
     j += ",\"maxRate\":" + String(mount.maxRate(i), 2) + "}";
   }
   j += "],\"restartNeeded\":" + String(boolText(mount.restartNeeded()));
   j += ",\"currentRange\":[" + String(MIN_RUN_CURRENT_MA) + "," + String(MAX_RUN_CURRENT_MA) + "]";
+  j += ",\"homeMaxMv\":" + String(HOME_MAX_MV);
   j += ",\"gearRange\":[" + String(MIN_GEAR_RATIO, 0) + "," + String(MAX_GEAR_RATIO, 0) + "]";
   j += ",\"ip\":\"" + (WiFi.getMode() == WIFI_AP ? WiFi.softAPIP() : WiFi.localIP()).toString() + "\"";
   j += ",\"ap\":" + String(boolText(WiFi.getMode() == WIFI_AP));
@@ -269,9 +274,13 @@ static void handleConfigPost() {
     if (server.hasArg(p + "current")) a.currentMa = (uint16_t)constrain(server.arg(p + "current").toInt(), 0, 65535);
     if (server.hasArg(p + "homeDir")) a.homeDir = server.arg(p + "homeDir").toInt() < 0 ? -1 : 1;
     if (server.hasArg(p + "homeAngle")) a.homeAngle = server.arg(p + "homeAngle").toDouble();
+    if (server.hasArg(p + "homeOnMv"))
+      a.homeOnMv = (uint16_t)constrain(server.arg(p + "homeOnMv").toInt(), 0, HOME_MAX_MV);
+    if (server.hasArg(p + "homeOffMv"))
+      a.homeOffMv = (uint16_t)constrain(server.arg(p + "homeOffMv").toInt(), 0, HOME_MAX_MV);
   }
   settings.save();         // also brings out-of-range values back into range
-  mount.applyCurrents();
+  mount.applyLiveSettings();
 
   bool axesChanged = mount.restartNeeded();
   LOGI("Configuration saved%s%s", wifiChanged ? " (network settings changed, restart to apply)" : "",

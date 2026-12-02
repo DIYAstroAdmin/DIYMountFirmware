@@ -48,13 +48,27 @@
 // The mount's home position is counterweight down, telescope pointing at the pole.
 // *_HOME_SWITCH_ANGLE is where the axis is (degrees from that home position, in the
 // axis' positive direction) at the moment its switch triggers.
+//
+// The switches are analog reflective sensors (QRE1113 modules, with their own pull-up
+// removed so the E4's 10k pull-up to 3.3V is the only one), read with the ADC in millivolts.
+// The output falls as more light is reflected, so with HOME_SWITCH_ACTIVE_LOW the switch
+// turns on when the reading falls to *_HOME_ON_MV or below, and off again only when it
+// rises to *_HOME_OFF_MV or above. The gap between the two stops it flickering at the
+// edge of the target. (Active high reverses this: on at or above ON, off at or below OFF.)
+// Use the live readings on the web page to choose the levels.
 #define HOME_SWITCH_ACTIVE_LOW   true
 #define RA_HOME_SEARCH_DIR       1       // [web] +1 or -1: direction to travel to find the switch
 #define RA_HOME_SWITCH_ANGLE     0.0     // [web] -180..180
 #define RA_HOME_MAX_TRAVEL       200.0   // deg, give up if the switch is not found within this
+#define RA_HOME_ON_MV            1200    // [web] sensor level that turns the switch on, mV
+#define RA_HOME_OFF_MV           1800    // [web] sensor level that turns it off again, mV
 #define DEC_HOME_SEARCH_DIR      1       // [web]
 #define DEC_HOME_SWITCH_ANGLE    0.0     // [web]
 #define DEC_HOME_MAX_TRAVEL      380.0
+#define DEC_HOME_ON_MV           1200    // [web]
+#define DEC_HOME_OFF_MV          1800    // [web]
+#define HOME_MAX_MV              3300    // highest level the web settings accept
+#define HOME_MIN_GAP_MV          50      // smallest allowed gap between the on and off levels
 #define HOMING_FAST_RATE         2.0     // deg/s
 #define HOMING_SLOW_RATE         0.1     // deg/s, final approach
 
@@ -89,8 +103,8 @@
 #define PIN_DEC_STEP       33
 #define PIN_DEC_DIR        32
 #define PIN_MOTOR_ENABLE   25    // shared by all four drivers, active low
-#define PIN_RA_HOME        34    // X-MIN (input only, pulled up on the board)
-#define PIN_DEC_HOME       35    // Y-MIN
+#define PIN_RA_HOME        34    // X-MIN (input only, ADC1, 10k pull-up and 100R series on the board)
+#define PIN_DEC_HOME       35    // Y-MIN (ADC1)
 #define PIN_TMC_RX         21
 #define PIN_TMC_TX         22
 #define TMC_BAUD           115200
